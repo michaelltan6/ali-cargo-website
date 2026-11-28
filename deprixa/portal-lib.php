@@ -54,6 +54,15 @@ function pt_require($allowMustChange = false) {
     return $u;
 }
 
+// Selesaikan login customer (setelah password, dan kode 2FA bila aktif).
+function pt_finish_login($r) {
+    session_regenerate_id(true);
+    unset($_SESSION['pt_pending'], $_SESSION['pt_csrf']);
+    $_SESSION['cust_uid'] = (int)$r['id'];
+    $_SESSION['cust_fp'] = ali_pwd_fp($r['pwd']);
+    dbQuery("UPDATE customer_users SET last_login = ? WHERE id = ?", [date('Y-m-d H:i:s'), (int)$r['id']]);
+}
+
 function pt_csrf() {
     if (empty($_SESSION['pt_csrf'])) { $_SESSION['pt_csrf'] = bin2hex(random_bytes(16)); }
     return $_SESSION['pt_csrf'];
@@ -127,6 +136,7 @@ function pt_head($title, $user = null) {
         <?php if ($user) { ?>
         <nav class="pt-nav">
             <span class="pt-co"><?php echo pt_e($user['company_name']); ?></span>
+            <a href="/portal/security.php">Keamanan</a>
             <a href="/portal/password.php">Ganti password</a>
             <a href="/portal/logout.php">Keluar</a>
         </nav>

@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once('database.php');
 require_once(__DIR__ . '/pwd-lib.php');
+require_once(__DIR__ . '/tfa-lib.php');
 
 // Tolak permintaan POST yang datang dari situs lain (perlindungan CSRF untuk semua halaman yang memuat library ini).
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {
@@ -22,7 +23,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_SERVER['HTTP_ORIGI
 
 function isUser() {
     global $dbConn;
-    if (!isset($_SESSION['user_name']) || !isset($_SESSION['user_type']) || empty($_SESSION['pwd'])) {
+    if (!isset($_SESSION['user_name']) || !isset($_SESSION['user_type']) || empty($_SESSION['pwd']) || empty($_SESSION['tfa_ok'])) {
         return false;
     }
     try {
@@ -100,13 +101,12 @@ function verify_users($user, $password) {
         $row = dbFetchAssoc($stmt);
         if ($row && ali_check_password($password, $row['pwd'])) {
             $stored = ali_upgrade_hash('manager_admin', $row['name'], $password, $row['pwd']);
+            // Password benar. Login belum selesai sampai kode 2FA dimasukkan (atau 2FA dipasang).
             session_regenerate_id(true);
-            $_SESSION['user_name'] = $row['name'];
-            $_SESSION['user_type'] = 'Administrator';
-            $_SESSION['pwd'] = ali_pwd_fp($stored);
+            unset($_SESSION['user_name'], $_SESSION['user_type'], $_SESSION['pwd'], $_SESSION['tfa_ok']);
+            $_SESSION['tfa_pending'] = ['u' => $row['name'], 'fp' => ali_pwd_fp($stored), 't' => time()];
             ali_login_clear($user);
-            error_log("Admin login successful: " . $row['name']);
-            header("Location: deprixa/admin.php");
+            header("Location: /login-2fa.php");
             exit;
         }
         if (!$row) { ali_legacy_hash($password); } // waktu respon relatif sama walau akun tidak ada
@@ -117,6 +117,17 @@ function verify_users($user, $password) {
         error_log("verify_users query failed: " . $e->getMessage());
         return "Login error. Coba lagi nanti.";
     }
+}
+
+// Login admin yang sudah lolos password dan 2FA.
+function ali_finish_admin_login($name, $fp) {
+    session_regenerate_id(true);
+    unset($_SESSION['tfa_pending'], $_SESSION['tfa_setup_secret']);
+    $_SESSION['user_name'] = $name;
+    $_SESSION['user_type'] = 'Administrator';
+    $_SESSION['pwd'] = $fp;
+    $_SESSION['tfa_ok'] = 1;
+    error_log("Admin login successful: " . $name);
 }
 
 // Hentikan halaman kalau pengunjung belum login sebagai admin.

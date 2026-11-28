@@ -92,6 +92,9 @@ if (!function_exists('isUser') || !isUser()) {
                                         <i class="zmdi zmdi-settings"></i> <span>Pengaturan</span>
                                     </a>
                                 <?php } ?>
+                                <a href="keamanan-2fa.php" class="dropdown-item notify-item">
+                                    <i class="zmdi zmdi-shield-check"></i> <span>Verifikasi 2 langkah</span>
+                                </a>
                                 <a href="process.php?action=logOut" class="dropdown-item notify-item">
                                     <i class="zmdi zmdi-power"></i> <span>Keluar</span>
                                 </a>

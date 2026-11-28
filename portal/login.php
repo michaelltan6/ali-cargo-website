@@ -18,6 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $r = dbFetchAssoc(dbQuery("SELECT * FROM customer_users WHERE username = ? AND active = 1", [$uname]));
         if ($r && password_verify($pass, $r['pwd'])) {
+            ali_login_clear($key);
+            if (tfa_get('cust', $r['id'])) {
+                // 2FA aktif: login selesai setelah kode dimasukkan
+                session_regenerate_id(true);
+                $_SESSION['pt_pending'] = ['id' => (int)$r['id'], 'fp' => ali_pwd_fp($r['pwd']), 't' => time()];
+                header('Location: /portal/login-2fa.php');
+                exit;
+            }
             session_regenerate_id(true);
             $_SESSION['cust_uid'] = (int)$r['id'];
             $_SESSION['cust_fp'] = ali_pwd_fp($r['pwd']);

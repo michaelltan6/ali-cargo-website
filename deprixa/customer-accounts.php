@@ -46,7 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (($act === 'off' || $act === 'on') && $id > 0) {
             dbQuery("UPDATE customer_users SET active = ? WHERE id = ?", [$act === 'on' ? 1 : 0, $id]);
             $msg = $act === 'on' ? 'Akun diaktifkan lagi.' : 'Akun dimatikan. Customer langsung tidak bisa masuk.';
+        } elseif ($act === 'tfa' && $id > 0) {
+            tfa_delete('cust', $id);
+            $msg = 'Verifikasi dua langkah untuk akun ini dimatikan. Customer bisa login dengan password saja, lalu memasang ulang di menu Keamanan.';
         } elseif ($act === 'delete' && $id > 0) {
+            tfa_delete('cust', $id);
             dbQuery("DELETE FROM customer_users WHERE id = ?", [$id]);
             $msg = 'Akun dihapus.';
         }
@@ -55,7 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $customers = []; $st = dbQuery("SELECT c.id, c.company_name, c.code, (SELECT COUNT(*) FROM courier k WHERE k.customer_id = c.id) AS n FROM customer_profile c ORDER BY c.company_name");
 while ($r = dbFetchAssoc($st)) { $customers[] = $r; }
-$users = []; $st = dbQuery("SELECT u.*, c.company_name, (SELECT COUNT(*) FROM courier k WHERE k.customer_id = u.customer_id) AS n FROM customer_users u LEFT JOIN customer_profile c ON c.id = u.customer_id ORDER BY c.company_name, u.username");
+tfa_ensure_table();
+$users = []; $st = dbQuery("SELECT u.*, (SELECT COUNT(*) FROM tfa_secrets t WHERE t.scope = 'cust' AND t.uname = CAST(u.id AS CHAR)) AS tfa, c.company_name, (SELECT COUNT(*) FROM courier k WHERE k.customer_id = u.customer_id) AS n FROM customer_users u LEFT JOIN customer_profile c ON c.id = u.customer_id ORDER BY c.company_name, u.username");
 while ($r = dbFetchAssoc($st)) { $users[] = $r; }
 $portal = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'www.anekalintasindcargo.com') . '/portal/';
 
@@ -121,8 +126,9 @@ rp_start('Akun Portal Customer', 'user-circle', 'Khusus owner');
             <td><?php echo rp_e($u['full_name']); ?><?php echo $u['email'] !== '' ? '<br><span style="color:#6b7681;font-size:12px">' . rp_e($u['email']) . '</span>' : ''; ?></td>
             <td><?php echo (int)$u['n']; ?></td>
             <td><?php echo $u['last_login'] ? rp_e($u['last_login']) : '<span style="color:#9aa4ae">belum pernah</span>'; ?></td>
-            <td><?php if (!$u['active']) { ?><span class="ca-pill off">Mati</span><?php } elseif ($u['must_change']) { ?><span class="ca-pill wait">Menunggu ganti password</span><?php } else { ?><span class="ca-pill on">Aktif</span><?php } ?></td>
+            <td><?php if (!$u['active']) { ?><span class="ca-pill off">Mati</span><?php } elseif ($u['must_change']) { ?><span class="ca-pill wait">Menunggu ganti password</span><?php } else { ?><span class="ca-pill on">Aktif</span><?php } ?><?php if ($u['tfa']) { ?> <span class="ca-pill on">2FA</span><?php } ?></td>
             <td style="white-space:nowrap">
+                <?php if ($u['tfa']) { ?><form method="post" style="display:inline" onsubmit="return confirm('Matikan 2FA akun ini (misalnya HP customer hilang)?')"><input type="hidden" name="csrf" value="<?php echo rp_e($csrf); ?>"><input type="hidden" name="id" value="<?php echo (int)$u['id']; ?>"><input type="hidden" name="do" value="tfa"><button class="ca-btn gray" type="submit">Reset 2FA</button></form><?php } ?>
                 <?php foreach ([['reset', 'Reset password', 'gray', 'Buat password sementara baru? Login lama akan keluar.'], [$u['active'] ? 'off' : 'on', $u['active'] ? 'Matikan' : 'Aktifkan', 'gray', $u['active'] ? 'Matikan akun ini?' : ''], ['delete', 'Hapus', 'red', 'Hapus akun ini permanen?']] as $b) { ?>
                 <form method="post" style="display:inline"<?php echo $b[3] !== '' ? ' onsubmit="return confirm(\'' . rp_e($b[3]) . '\')"' : ''; ?>>
                     <input type="hidden" name="csrf" value="<?php echo rp_e($csrf); ?>"><input type="hidden" name="id" value="<?php echo (int)$u['id']; ?>"><input type="hidden" name="do" value="<?php echo $b[0]; ?>">
