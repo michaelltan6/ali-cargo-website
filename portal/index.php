@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../deprixa/portal-lib.php';
+require_once __DIR__ . '/../deprixa/pod-lib.php';
 $u = pt_require();
 courier_columns_ready();
 $cust = (int)$u['customer_id'];
@@ -38,12 +39,13 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Disposition: attachment; filename="pengiriman-' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['No. resi', 'Tgl diterima', 'Asal', 'Tujuan', 'Penerima', 'Layanan', 'Status', 'ETA', 'Tgl terkirim', 'Invoice', 'Pembayaran', 'Status pembayaran'], ';');
+    fputcsv($out, ['No. resi', 'Tgl diterima', 'Asal', 'Tujuan', 'Penerima', 'Layanan', 'Status', 'ETA', 'Tgl terkirim', 'Invoice', 'Pembayaran', 'Status pembayaran', 'Surat jalan'], ';');
+    $podAll = pod_counts(array_map(function ($r) { return (int)$r['cid']; }, $rows));
     foreach ($rows as $r) {
         $cell = function ($v) { $v = (string)$v; return preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v; };
         fputcsv($out, array_map($cell, [$r['cons_no'], substr((string)$r['collection_date'], 0, 10), $r['origin_city'] ?? '', $r['pickup_time'] ?? '', $r['rev_name'] ?? '',
             $r['mode'] ?? '', pt_status_label($r['status']), substr((string)($r['eta'] ?? ''), 0, 10), $r['status'] === 'Delivered' ? substr((string)($r['delivered_date'] ?? ''), 0, 10) : '',
-            $r['invoice_no'] ?? '', pt_term_label($r), $r['_pay'][0]]), ';');
+            $r['invoice_no'] ?? '', pt_term_label($r), $r['_pay'][0], !empty($podAll[(int)$r['cid']]) ? 'Ada' : '']), ';');
     }
     exit;
 }
@@ -63,6 +65,9 @@ $total = count($rows);
 $pages = max(1, (int)ceil($total / $per));
 $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));
 $show = array_slice($rows, ($page - 1) * $per, $per);
+$podN = pod_counts(array_map(function ($r) { return (int)$r['cid']; }, $show));
+// tombol cepat rentang tanggal (tanggal barang diterima)
+$preset = function ($months) { return ['from' => date('Y-m-d', strtotime('-' . $months . ' months')), 'to' => '']; };
 $qs = function ($over) use ($q, $st, $pay, $from, $to) {
     return '?' . http_build_query(array_filter(array_merge(['q' => $q, 'st' => $st, 'pay' => $pay, 'from' => $from, 'to' => $to], $over), function ($v) { return $v !== '' && $v !== 'all' && $v !== 1; }));
 };
@@ -79,6 +84,14 @@ pt_head('Pengiriman', $u);
     <a class="pt-tile<?php echo $st === 'delivered' ? ' on' : ''; ?>" href="<?php echo pt_e($qs(['st' => 'delivered', 'pay' => 'all', 'page' => 1])); ?>"><span>Terkirim</span><b><?php echo $sum['delivered']; ?></b></a>
     <a class="pt-tile<?php echo $pay === 'unpaid' ? ' on' : ''; ?>" href="<?php echo pt_e($qs(['st' => 'all', 'pay' => 'unpaid', 'page' => 1])); ?>"><span>Belum lunas</span><b><?php echo $sum['unpaid']; ?></b></a>
     <a class="pt-tile late<?php echo $pay === 'late' ? ' on' : ''; ?>" href="<?php echo pt_e($qs(['st' => 'all', 'pay' => 'late', 'page' => 1])); ?>"><span>Lewat jatuh tempo</span><b><?php echo $sum['late']; ?></b></a>
+</div>
+
+<div class="pt-quick">
+    <span class="pt-muted pt-small">Tampilkan:</span>
+    <?php foreach ([1 => '1 bulan terakhir', 2 => '2 bulan terakhir', 3 => '3 bulan terakhir'] as $m => $lbl) { $pp = $preset($m); ?>
+    <a class="pt-qbtn<?php echo ($from === $pp['from'] && $to === '') ? ' on' : ''; ?>" href="<?php echo pt_e($qs(array_merge($pp, ['page' => 1]))); ?>"><?php echo $lbl; ?></a>
+    <?php } ?>
+    <a class="pt-qbtn<?php echo ($from === '' && $to === '') ? ' on' : ''; ?>" href="<?php echo pt_e($qs(['from' => '', 'to' => '', 'page' => 1])); ?>">Semua</a>
 </div>
 
 <form class="pt-filter" method="get">
@@ -116,7 +129,7 @@ pt_head('Pengiriman', $u);
         <td data-l="Tgl diterima"><?php echo pt_e(pt_date($r['collection_date'])); ?></td>
         <td data-l="Tujuan"><?php echo pt_e($r['pickup_time'] ?? ''); ?></td>
         <td data-l="Penerima"><?php echo pt_e($r['rev_name'] ?? ''); ?></td>
-        <td data-l="Status"><span class="pt-pill <?php echo pt_status_class($r['status']); ?>"><?php echo pt_e(pt_status_label($r['status'])); ?></span></td>
+        <td data-l="Status"><span class="pt-pill <?php echo pt_status_class($r['status']); ?>"><?php echo pt_e(pt_status_label($r['status'])); ?></span><?php if (!empty($podN[(int)$r['cid']])) { ?> <a class="pt-pod-tag" href="/portal/shipment.php?no=<?php echo rawurlencode($r['cons_no']); ?>" title="Foto surat jalan tersedia">&#128247; Surat jalan</a><?php } ?></td>
         <td data-l="ETA"><?php echo pt_e($r['status'] === 'Delivered' ? 'Terkirim ' . pt_date($r['delivered_date'] ?? '') : pt_date($r['eta'] ?? '')); ?></td>
         <td data-l="Invoice"><?php echo pt_e(($r['invoice_no'] ?? '') !== '' ? $r['invoice_no'] : '-'); ?></td>
         <td data-l="Pembayaran"><span class="pt-pill <?php echo $p[1]; ?>"><?php echo pt_e($p[0]); ?></span></td>

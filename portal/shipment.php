@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../deprixa/portal-lib.php';
+require_once __DIR__ . '/../deprixa/pod-lib.php';
 $u = pt_require();
 courier_columns_ready();
 
@@ -20,6 +21,7 @@ $hist = [];
 $res = dbQuery("SELECT status, pick_time, comments, bk_time FROM courier_track WHERE cid = ? ORDER BY bk_time DESC, id DESC", [(int)$c['cid']]);
 while ($r = dbFetchAssoc($res)) { $hist[] = $r; }
 $p = pt_pay_state($c);
+$pods = pod_list((int)$c['cid']);
 
 pt_head($c['cons_no'], $u);
 ?>
@@ -54,6 +56,23 @@ pt_head($c['cons_no'], $u);
         <p class="pt-muted pt-small">Untuk rincian tagihan atau konfirmasi pembayaran, hubungi admin ALI Cargo.</p>
     </section>
 </div>
+
+<section class="pt-card">
+    <h2>Surat jalan / bukti terima</h2>
+    <?php if (!$pods) { ?>
+    <p class="pt-muted"><?php echo $c['status'] === 'Delivered' ? 'Foto surat jalan belum diupload. Hubungi admin ALI Cargo bila dibutuhkan.' : 'Foto surat jalan akan tersedia setelah barang diterima.'; ?></p>
+    <?php } else { ?>
+    <div class="pt-pod">
+        <?php foreach ($pods as $f) { $u = '/deprixa/pod-file.php?id=' . (int)$f['id']; ?>
+        <figure>
+            <?php if ($f['image']) { ?><a href="<?php echo $u; ?>&amp;v=1" target="_blank" rel="noopener"><img src="<?php echo $u; ?>&amp;v=1" alt="Surat jalan" loading="lazy"></a>
+            <?php } else { ?><a class="pt-pod-doc" href="<?php echo $u; ?>">&#128196;<span>PDF</span></a><?php } ?>
+            <figcaption><?php echo pt_e(pt_date($f['at'])); ?> · <a href="<?php echo $u; ?>">Unduh</a></figcaption>
+        </figure>
+        <?php } ?>
+    </div>
+    <?php } ?>
+</section>
 
 <section class="pt-card">
     <h2>Barang</h2>

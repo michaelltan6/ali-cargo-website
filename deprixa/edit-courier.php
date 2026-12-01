@@ -377,6 +377,17 @@ if ($count > 0) {
             <?php endif; ?>
         </section>
 
+        <section class="ac-card" id="pod-card" data-cid="<?php echo (int)$cid; ?>">
+            <h4><i class="fa fa-camera"></i> Foto surat jalan / bukti terima</h4>
+            <p class="ac-sub">Upload foto surat jalan yang sudah ditandatangani penerima. Foto ini bisa dilihat customer di Portal Customer. Foto, PDF, maksimal 10 file.</p>
+            <div id="pod-list" class="pod-grid"></div>
+            <label class="ac-btn" style="display:inline-block;cursor:pointer;margin-top:10px">
+                <i class="fa fa-upload"></i> Upload foto
+                <input type="file" id="pod-file" multiple accept="image/*,.pdf" style="display:none">
+            </label>
+            <span id="pod-busy" class="ac-sub" style="margin-left:8px"></span>
+        </section>
+
         <section class="ac-card">
             <h4><i class="fa fa-flag"></i> Perbarui status</h4>
             <form action="process.php?action=update-status" method="post" name="frmShipment" id="frmShipment">
@@ -688,6 +699,68 @@ if ($count > 0) {
                 return isValid;
             }
         });
+    </script>
+    <style>
+    .pod-grid { display:flex; flex-wrap:wrap; gap:10px; }
+    .pod-item { position:relative; width:150px; border:1px solid #e6eaee; border-radius:10px; overflow:hidden; background:#f5f7f9; }
+    .pod-item img { width:150px; height:150px; object-fit:cover; display:block; }
+    .pod-item .pod-doc { height:150px; display:flex; align-items:center; justify-content:center; font-size:40px; text-decoration:none; }
+    .pod-item .pod-cap { font-size:11px; padding:4px 6px; color:#4a5560; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pod-item .pod-x { position:absolute; top:5px; right:5px; width:24px; height:24px; border:0; border-radius:50%; background:rgba(15,20,28,.65); color:#fff; cursor:pointer; font-size:12px; }
+    .pod-item .pod-x:hover { background:#e11d27; }
+    </style>
+    <script>
+    // Foto surat jalan (POD)
+    (function() {
+        var card = $('#pod-card'); if (!card.length) { return; }
+        var cid = card.data('cid');
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function note(o) { if (window.Swal) { Swal.fire(o); } else { alert((o.title || '') + (o.text ? ': ' + o.text : '')); } }
+        function draw(files) {
+            if (!files.length) { $('#pod-list').html('<span class="ac-sub">Belum ada foto surat jalan.</span>'); return; }
+            $('#pod-list').html(files.map(function(f) {
+                var u = 'pod-file.php?id=' + f.id;
+                return '<div class="pod-item">' + (f.image ? '<a href="' + u + '&v=1" target="_blank"><img src="' + u + '&v=1" alt=""></a>' : '<a class="pod-doc" href="' + u + '">&#128196;</a>') +
+                    '<div class="pod-cap" title="' + esc(f.name) + '">' + esc(f.at.substr(0, 10)) + ' &middot; ' + esc(f.by) + '</div>' +
+                    '<button type="button" class="pod-x" data-id="' + f.id + '" title="Hapus">&#10005;</button></div>';
+            }).join(''));
+        }
+        function post(data, ok) {
+            var fd = data instanceof FormData ? data : (function() { var x = new FormData(); Object.keys(data).forEach(function(k) { x.append(k, data[k]); }); return x; })();
+            fd.append('cid', cid);
+            return fetch('pod-api.php', { method: 'POST', credentials: 'same-origin', body: fd }).then(function(r) { return r.json(); })
+                .then(function(res) { if (res && res.success) { ok(res); } else { note({ icon: 'error', title: 'Gagal', text: res ? res.message : 'Tidak ada respons' }); } })
+                .catch(function() { note({ icon: 'error', title: 'Gagal menghubungi server' }); });
+        }
+        // foto HP dikecilkan dulu supaya hemat ruang dan cepat diupload
+        function shrink(file, cb) {
+            if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 500 * 1024) { cb(file); return; }
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function() {
+                var k = Math.min(1, 2000 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+                cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+                var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+                cv.toBlob(function(b) { cb(b && b.size < file.size ? new File([b], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.85);
+            };
+            img.onerror = function() { URL.revokeObjectURL(url); cb(file); };
+            img.src = url;
+        }
+        function uploadNext(list) {
+            if (!list.length) { $('#pod-busy').text(''); return; }
+            $('#pod-busy').text('Mengupload... (' + list.length + ' tersisa)');
+            shrink(list.shift(), function(f) {
+                var fd = new FormData(); fd.append('action', 'upload'); fd.append('file', f, f.name);
+                post(fd, function(res) { draw(res.files); }).then(function() { uploadNext(list); });
+            });
+        }
+        $('#pod-file').on('change', function() { uploadNext(Array.prototype.slice.call(this.files)); this.value = ''; });
+        $('#pod-list').on('click', '.pod-x', function() {
+            var id = $(this).data('id');
+            if (!confirm('Hapus foto surat jalan ini?')) { return; }
+            post({ action: 'delete', id: id }, function(res) { draw(res.files); });
+        });
+        post({ action: 'list' }, function(res) { draw(res.files); });
+    })();
     </script>
     <script>
     // Perbarui status lewat AJAX supaya hasilnya tampil sebagai notifikasi, bukan data mentah.
