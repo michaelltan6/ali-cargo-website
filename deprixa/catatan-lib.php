@@ -57,12 +57,93 @@ function kb_remove_files($cardIds) {
     $cardIds = array_values(array_filter(array_map('intval', (array)$cardIds)));
     if (!$cardIds) { return; }
     $in = implode(',', $cardIds);
-    $st = dbQuery("SELECT id, stored_name FROM kb_files WHERE card_id IN ($in)");
+    $st = dbQuery("SELECT id, stored_name FROM kb_files WHERE card_id IN ($in) AND scope <> 'faq'");
     while ($r = dbFetchAssoc($st)) {
         $f = kb_dir() . '/' . basename((string)$r['stored_name']);
         if (is_file($f)) { @unlink($f); }
     }
-    dbQuery("DELETE FROM kb_files WHERE card_id IN ($in)");
+    dbQuery("DELETE FROM kb_files WHERE card_id IN ($in) AND scope <> 'faq'");
+}
+
+// Cek dan simpan satu file upload. Mengembalikan [orig, stored, mime, size] atau string pesan error.
+function kb_store_upload($f) {
+    if (!$f || !is_uploaded_file($f['tmp_name'] ?? '')) {
+        $e = (int)($f['error'] ?? 0);
+        return ($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) ? 'File terlalu besar untuk server.' : 'File tidak terkirim.';
+    }
+    if ((int)$f['error'] !== UPLOAD_ERR_OK) { return 'Upload gagal (kode ' . (int)$f['error'] . ').'; }
+    if ($f['size'] <= 0) { return 'File kosong.'; }
+    if ($f['size'] > KB_MAX_BYTES) { return 'Ukuran file maksimal 5 MB.'; }
+    $orig = str_replace(['\\', '/'], '_', kb_clean($f['name'] ?? 'file', 120));
+    $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+    $allowed = kb_allowed();
+    if (!isset($allowed[$ext])) { return 'Jenis file tidak diizinkan. Boleh: jpg, png, webp, pdf, xlsx, docx, csv, txt.'; }
+    $fi = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string)$fi->file($f['tmp_name']);
+    if (!in_array($mime, $allowed[$ext], true)) { return 'Isi file tidak sesuai dengan jenisnya.'; }
+    if ($mime === 'application/zip' || $mime === 'application/vnd.openxml-formats-package') {
+        $mime = $ext === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    if ($ext === 'csv') { $mime = 'text/csv'; }
+    $stored = bin2hex(random_bytes(16));
+    if (!@move_uploaded_file($f['tmp_name'], kb_dir() . '/' . $stored)) { return 'Gagal menyimpan file di server.'; }
+    @chmod(kb_dir() . '/' . $stored, 0640);
+    return [$orig, $stored, $mime, (int)$f['size']];
+}
+
+// ---- FAQ kantor: catatan penting yang disimpan permanen, dibaca semua admin ----
+// Lampiran FAQ disimpan di kb_files dengan scope 'faq' dan card_id = id FAQ.
+define('FAQ_MAX_FILES', 10);
+
+function faq_ensure_table() {
+    global $dbConn;
+    static $done = false;
+    if ($done) { return; }
+    $done = true;
+    kb_ensure_tables();
+    $sqlite = $dbConn->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+    $idcol = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $dbConn->exec("CREATE TABLE IF NOT EXISTS kb_faq (
+        id $idcol, question VARCHAR(250) NOT NULL, answer TEXT, category VARCHAR(60) NOT NULL DEFAULT 'Umum',
+        source_card INT NOT NULL DEFAULT 0, source_title VARCHAR(200) NOT NULL DEFAULT '',
+        created_by VARCHAR(100) NOT NULL DEFAULT '', updated_by VARCHAR(100) NOT NULL DEFAULT '',
+        created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL)");
+}
+
+function faq_remove_files($faqId, $fileId = 0) {
+    $sql = "SELECT id, stored_name FROM kb_files WHERE scope = 'faq' AND card_id = ?"; $p = [(int)$faqId];
+    if ($fileId > 0) { $sql .= " AND id = ?"; $p[] = (int)$fileId; }
+    $st = dbQuery($sql, $p);
+    while ($r = dbFetchAssoc($st)) {
+        $f = kb_dir() . '/' . basename((string)$r['stored_name']);
+        if (is_file($f)) { @unlink($f); }
+        dbQuery("DELETE FROM kb_files WHERE id = ?", [(int)$r['id']]);
+    }
+}
+
+// Salin lampiran kartu ke FAQ (file fisik digandakan, jadi aman walau kartunya nanti dihapus atau diarsipkan).
+function faq_copy_card_files($cardId, $faqId, $me) {
+    $n = 0;
+    $st = dbQuery("SELECT * FROM kb_files WHERE card_id = ? AND scope <> 'faq' ORDER BY id", [(int)$cardId]);
+    while ($r = dbFetchAssoc($st)) {
+        if ($n >= FAQ_MAX_FILES) { break; }
+        $src = kb_dir() . '/' . basename((string)$r['stored_name']);
+        if (!is_file($src)) { continue; }
+        $new = bin2hex(random_bytes(16));
+        if (!@copy($src, kb_dir() . '/' . $new)) { continue; }
+        @chmod(kb_dir() . '/' . $new, 0640);
+        dbQuery("INSERT INTO kb_files (card_id, scope, owner, orig_name, stored_name, mime, size, created_by, created_at) VALUES (?, 'faq', '', ?, ?, ?, ?, ?, ?)",
+            [(int)$faqId, $r['orig_name'], $new, $r['mime'], (int)$r['size'], $me, kb_now()]);
+        $n++;
+    }
+    return $n;
+}
+
+function faq_categories() {
+    $out = [];
+    $st = dbQuery("SELECT category, COUNT(*) AS n FROM kb_faq GROUP BY category ORDER BY category");
+    while ($r = dbFetchAssoc($st)) { $out[] = ['name' => $r['category'], 'n' => (int)$r['n']]; }
+    return $out;
 }
 
 function kb_files_of($scope, $owner) {

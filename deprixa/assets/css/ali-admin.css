@@ -211,3 +211,26 @@ a.dash-tile:hover, .dash-tile.on { border-color: #1f9d55; color: #333; text-deco
 .kb-lb { position: fixed; inset: 0; background: rgba(10,14,20,.88); z-index: 6000; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
 .kb-lb img { max-width: 100%; max-height: 100%; border-radius: 6px; }
 @media (max-width: 600px) { .kb-gallery { grid-template-columns: 1fr; } }
+
+/* ==========================================================================
+   FAQ kantor - kelas berawalan fq-
+   ========================================================================== */
+.fq-top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.fq-search { flex: 1; min-width: 220px; border: 1px solid #d5dbe1; border-radius: 10px; padding: 11px 14px; font-size: 15px; }
+.fq-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.fq-chip { border: 1px solid #d5dbe1; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: #4a5560; cursor: pointer; }
+.fq-chip span { color: #9aa4ae; font-weight: 500; }
+.fq-chip.on { background: #e11d27; border-color: #e11d27; color: #fff; }
+.fq-chip.on span { color: #ffd6d8; }
+.fq-list { display: flex; flex-direction: column; gap: 8px; max-width: 980px; }
+.fq-item { background: #fff; border: 1px solid #e6eaee; border-radius: 12px; overflow: hidden; }
+.fq-q { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: transparent; padding: 14px 16px; cursor: pointer; font-size: 15px; color: #222; }
+.fq-q b { flex: 1; font-weight: 700; line-height: 1.35; }
+.fq-cat { font-size: 11px; font-weight: 700; background: #eef1f4; color: #4a5560; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.fq-clip { font-size: 12px; color: #6b7681; white-space: nowrap; }
+.fq-arrow { color: #9aa4ae; transition: transform .15s; }
+.fq-item.open .fq-arrow { transform: rotate(180deg); }
+.fq-a { display: none; padding: 0 16px 14px; border-top: 1px solid #f0f2f5; }
+.fq-item.open .fq-a { display: block; }
+.fq-text { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: #2b343d; padding-top: 12px; margin-bottom: 10px; }
+.fq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #6b7681; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e6eaee; }

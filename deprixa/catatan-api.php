@@ -123,33 +123,33 @@ try {
     case 'file_upload': {
         $cid = (int)($_POST['card_id'] ?? 0);
         if (!kb_card_row($cid, $scope, $owner)) { kb_fail('Kartu tidak ditemukan.'); }
-        $f = $_FILES['file'] ?? null;
-        if (!$f || !is_uploaded_file($f['tmp_name'] ?? '')) {
-            $e = (int)($f['error'] ?? 0);
-            kb_fail(($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) ? 'File terlalu besar untuk server.' : 'File tidak terkirim.');
-        }
-        if ((int)$f['error'] !== UPLOAD_ERR_OK) { kb_fail('Upload gagal (kode ' . (int)$f['error'] . ').'); }
-        if ($f['size'] <= 0) { kb_fail('File kosong.'); }
-        if ($f['size'] > KB_MAX_BYTES) { kb_fail('Ukuran file maksimal 5 MB.'); }
-        $cnt = dbFetchAssoc(dbQuery("SELECT COUNT(*) AS c FROM kb_files WHERE card_id = ?", [$cid]));
+        $cnt = dbFetchAssoc(dbQuery("SELECT COUNT(*) AS c FROM kb_files WHERE card_id = ? AND scope <> 'faq'", [$cid]));
         if ((int)($cnt['c'] ?? 0) >= KB_MAX_FILES) { kb_fail('Maksimal ' . KB_MAX_FILES . ' lampiran per kartu.'); }
-        $orig = str_replace(['\\', '/'], '_', kb_clean($f['name'] ?? 'file', 120));
-        $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
-        $allowed = kb_allowed();
-        if (!isset($allowed[$ext])) { kb_fail('Jenis file tidak diizinkan. Boleh: jpg, png, webp, pdf, xlsx, docx, csv, txt.'); }
-        $fi = new finfo(FILEINFO_MIME_TYPE);
-        $mime = (string)$fi->file($f['tmp_name']);
-        if (!in_array($mime, $allowed[$ext], true)) { kb_fail('Isi file tidak sesuai dengan jenisnya.'); }
-        if ($mime === 'application/zip' || $mime === 'application/vnd.openxml-formats-package') {
-            $mime = $ext === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        }
-        if ($ext === 'csv') { $mime = 'text/csv'; }
-        $stored = bin2hex(random_bytes(16));
-        if (!@move_uploaded_file($f['tmp_name'], kb_dir() . '/' . $stored)) { kb_fail('Gagal menyimpan file di server.'); }
-        @chmod(kb_dir() . '/' . $stored, 0640);
+        $up = kb_store_upload($_FILES['file'] ?? null);
+        if (!is_array($up)) { kb_fail($up); }
+        list($orig, $stored, $mime) = $up; $f = ['size' => $up[3]];
         dbQuery("INSERT INTO kb_files (card_id, scope, owner, orig_name, stored_name, mime, size, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [$cid, $scope, $owner, $orig, $stored, $mime, (int)$f['size'], $me, kb_now()]);
         kb_ok();
+    }
+
+    case 'faq_from_card': {
+        // Simpan kartu (judul, catatan, lampiran) ke FAQ kantor
+        faq_ensure_table();
+        $cid = (int)($_POST['card_id'] ?? 0);
+        $card = kb_card_row($cid, $scope, $owner);
+        if (!$card) { kb_fail('Kartu tidak ditemukan.'); }
+        $q = kb_clean($_POST['question'] ?? '', 250);
+        if ($q === '') { kb_fail('Judul FAQ wajib diisi.'); }
+        $ans = kb_clean($_POST['answer'] ?? '', 20000);
+        $cat = kb_clean($_POST['category'] ?? '', 60); if ($cat === '') { $cat = 'Umum'; }
+        $now = kb_now();
+        dbQuery("INSERT INTO kb_faq (question, answer, category, source_card, source_title, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [$q, $ans, $cat, $cid, (string)$card['title'], $me, $me, $now, $now]);
+        global $dbConn;
+        $fid = (int)$dbConn->lastInsertId();
+        $copied = ((int)($_POST['with_files'] ?? 1) === 1) ? faq_copy_card_files($cid, $fid, $me) : 0;
+        kb_ok(['id' => $fid, 'files' => $copied]);
     }
 
     case 'file_delete': {

@@ -140,6 +140,9 @@ if (!function_exists('isUser') || !isUser()) {
                         <li class="has-submenu">
                             <a href="catatan.php"><i class="fa fa-th-large"></i> <span> CATATAN </span></a>
                         </li>
+                        <li class="has-submenu">
+                            <a href="faq-kantor.php"><i class="fa fa-book"></i> <span> FAQ KANTOR </span></a>
+                        </li>
                         <?php
                         try {
                             $stmt = dbQuery("SELECT * FROM online_booking WHERE status = ?", ['Pending']);

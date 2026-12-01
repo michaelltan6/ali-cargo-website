@@ -44,6 +44,7 @@ rp_start('Catatan dan tugas', 'th-large', 'Masuk sebagai ' . ($_SESSION['user_na
         <input type="file" id="kc-file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.docx,.csv,.txt,image/*">
         <div class="kb-modal-btns">
             <button type="button" class="kb-btn kb-danger" id="kc-del">Hapus</button>
+            <button type="button" class="kb-btn" id="kc-faq" title="Simpan isi kartu ini ke FAQ kantor supaya tidak lupa">&#128218; Simpan ke FAQ</button>
             <span class="kb-spacer"></span>
             <button type="button" class="kb-btn" id="kc-cancel">Batal</button>
             <button type="button" class="kb-btn kb-btn-main" id="kc-save">Simpan</button>
@@ -52,6 +53,27 @@ rp_start('Catatan dan tugas', 'th-large', 'Masuk sebagai ' . ($_SESSION['user_na
 </div>
 
 <div class="kb-lb" id="kb-lb" style="display:none"><img id="kb-lb-img" alt=""></div>
+
+<!-- Simpan ke FAQ -->
+<div class="kb-modal" id="kb-faq-modal" style="display:none">
+    <div class="kb-modal-box">
+        <h4>Simpan ke FAQ kantor</h4>
+        <p class="kb-sub" style="margin:0 0 6px">Isinya bisa dirapikan dulu. FAQ tetap ada walau kartunya nanti diarsipkan atau dihapus.</p>
+        <label>Judul / pertanyaan</label>
+        <input type="text" id="kf-q" maxlength="250">
+        <label>Kategori</label>
+        <input type="text" id="kf-cat" maxlength="60" list="kf-catlist" placeholder="Contoh: Vendor, Rute, Prosedur, Harga">
+        <datalist id="kf-catlist"></datalist>
+        <label>Isi</label>
+        <textarea id="kf-a" rows="8" maxlength="20000"></textarea>
+        <label class="kb-check" id="kf-files-wrap"><input type="checkbox" id="kf-files" checked> Ikut salin lampiran kartu (<span id="kf-n">0</span> file)</label>
+        <div class="kb-modal-btns">
+            <span class="kb-spacer"></span>
+            <button type="button" class="kb-btn" id="kf-cancel">Batal</button>
+            <button type="button" class="kb-btn kb-btn-main" id="kf-save">Simpan ke FAQ</button>
+        </div>
+    </div>
+</div>
 
 <!-- Kolom -->
 <div class="kb-modal" id="kb-col-modal" style="display:none">
@@ -185,7 +207,7 @@ function openCard(card, colId) {
         $('#kc-assignee').html(opts).val(card ? card.assignee : '');
     }
     KB.pending = []; $('#kc-file').val(''); drawFiles();
-    $('#kc-del').toggle(!!card);
+    $('#kc-del').toggle(!!card); $('#kc-faq').toggle(!!card);
     $('#kb-card-modal').css('display', 'flex'); setTimeout(function () { $('#kc-title').focus(); }, 30);
 }
 $('#kb-board').on('click', '.kb-card', function () { var id = +$(this).data('id'); openCard(KB.cards.filter(function (c) { return c.id === id; })[0]); });
@@ -199,6 +221,24 @@ $('#kc-save').on('click', function () {
             uploadAll(id, KB.pending.slice(), function () { $('#kc-save').prop('disabled', false).text('Simpan'); KB.pending = []; $('#kb-card-modal').hide(); load(); });
         });
 });
+/* ---- simpan ke FAQ ---- */
+$('#kc-faq').on('click', function () {
+    var c = KB.editCard; if (!c) { return; }
+    var n = (c.files || []).length;
+    $('#kf-q').val(c.title); $('#kf-a').val(c.notes || ''); $('#kf-n').text(n); $('#kf-files-wrap').toggle(n > 0); $('#kf-files').prop('checked', true);
+    fetch('faq-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'action=list' })
+        .then(function (r) { return r.json(); }).then(function (res) { if (res && res.categories) { $('#kf-catlist').html(res.categories.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('')); } }).catch(function () {});
+    $('#kb-faq-modal').css('display', 'flex'); setTimeout(function () { $('#kf-cat').focus(); }, 30);
+});
+$('#kf-cancel').on('click', function () { $('#kb-faq-modal').hide(); });
+$('#kf-save').on('click', function () {
+    var q = $.trim($('#kf-q').val()); if (!q) { $('#kf-q').focus(); return; }
+    api('faq_from_card', { card_id: KB.editCard.id, question: q, answer: $('#kf-a').val(), category: $.trim($('#kf-cat').val()), with_files: $('#kf-files').is(':checked') ? 1 : 0 }, function (res) {
+        $('#kb-faq-modal').hide();
+        rpNotify({ icon: 'success', title: 'Tersimpan di FAQ kantor', html: (res.files ? res.files + ' lampiran ikut disalin. ' : '') + '<a href="faq-kantor.php?id=' + res.id + '">Buka FAQ</a>', timer: 4000, showConfirmButton: false });
+    });
+});
+
 /* ---- lampiran ---- */
 function drawFiles() {
     var h = '', old = KB.editCard && KB.editCard.files ? KB.editCard.files : [];
