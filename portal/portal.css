@@ -108,3 +108,13 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .pt-pod-doc { height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 46px; text-decoration: none; }
 .pt-pod-doc span { font-size: 13px; font-weight: 700; }
 .pt-pod figcaption { font-size: 12px; padding: 6px 8px; color: #4a5560; }
+
+/* posisi kapal */
+.pt-vs-head { margin-bottom: 12px; }
+.pt-vs-head b { display: block; font-size: 18px; color: #1b4fa0; }
+.pt-vs-head small { font-size: 12px; color: #6b7681; }
+.pt-vs-lbl { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b7681; }
+.pt-vs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 18px; }
+.pt-vs-grid b { display: block; font-size: 14px; word-break: break-word; }
+.pt-vs-sum { font-size: 14px; color: #4a5560; margin: 0; }
+.pt-vs-foot { font-size: 12px; color: #8a949e; margin: 12px 0 0; }

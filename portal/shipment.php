@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../deprixa/portal-lib.php';
 require_once __DIR__ . '/../deprixa/pod-lib.php';
+require_once __DIR__ . '/../deprixa/vessel-lib.php';
 $u = pt_require();
 courier_columns_ready();
 
@@ -22,6 +23,8 @@ $res = dbQuery("SELECT status, pick_time, comments, bk_time FROM courier_track W
 while ($r = dbFetchAssoc($res)) { $hist[] = $r; }
 $p = pt_pay_state($c);
 $pods = pod_list((int)$c['cid']);
+$vsHtml = '';
+try { $vs = vs_row((int)$c['cid']) ? vs_get((int)$c['cid']) : null; if ($vs && $c['status'] !== 'Delivered') { $vsHtml = vs_card_html($vs, 'pt_e', 'pt-vs'); } } catch (Throwable $ex) { error_log('portal vessel: ' . $ex->getMessage()); }
 
 pt_head($c['cons_no'], $u);
 ?>
@@ -56,6 +59,13 @@ pt_head($c['cons_no'], $u);
         <p class="pt-muted pt-small">Untuk rincian tagihan atau konfirmasi pembayaran, hubungi admin ALI Cargo.</p>
     </section>
 </div>
+
+<?php if ($vsHtml !== '') { ?>
+<section class="pt-card">
+    <h2>Posisi kapal</h2>
+    <?php echo $vsHtml; ?>
+</section>
+<?php } ?>
 
 <section class="pt-card">
     <h2>Surat jalan / bukti terima</h2>

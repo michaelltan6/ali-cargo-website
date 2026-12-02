@@ -377,6 +377,18 @@ if ($count > 0) {
             <?php endif; ?>
         </section>
 
+        <section class="ac-card" id="vs-card" data-cid="<?php echo (int)$cid; ?>">
+            <h4><i class="fa fa-ship"></i> Posisi kapal (pengiriman laut)</h4>
+            <p class="ac-sub">Tempel link halaman kapal dari MyShipTracking atau VesselFinder, atau nomor MMSI (9 digit) / IMO (7 digit). Data kapal tampil di halaman tracking dan Portal Customer, diperbarui otomatis tiap 2 jam.</p>
+            <div class="vs-in">
+                <input type="text" id="vs-input" placeholder="https://www.myshiptracking.com/vessels/... atau 525113034">
+                <button type="button" class="ac-btn" id="vs-save"><i class="fa fa-download"></i> Simpan &amp; baca</button>
+            </div>
+            <div id="vs-msg" class="ac-sub" style="margin-top:8px"></div>
+            <div id="vs-view"></div>
+            <details id="vs-debug" style="display:none;margin-top:10px"><summary class="ac-sub" style="cursor:pointer">Lihat data mentah yang terbaca (untuk pengecekan)</summary><pre id="vs-debug-pre" style="max-height:260px;overflow:auto;font-size:12px;background:#f5f7f9;padding:10px;border-radius:8px;white-space:pre-wrap"></pre></details>
+        </section>
+
         <section class="ac-card" id="pod-card" data-cid="<?php echo (int)$cid; ?>">
             <h4><i class="fa fa-camera"></i> Foto surat jalan / bukti terima</h4>
             <p class="ac-sub">Upload foto surat jalan yang sudah ditandatangani penerima. Foto ini bisa dilihat customer di Portal Customer. Foto, PDF, maksimal 10 file.</p>
@@ -709,6 +721,73 @@ if ($count > 0) {
     .pod-item .pod-x { position:absolute; top:5px; right:5px; width:24px; height:24px; border:0; border-radius:50%; background:rgba(15,20,28,.65); color:#fff; cursor:pointer; font-size:12px; }
     .pod-item .pod-x:hover { background:#e11d27; }
     </style>
+    <style>
+    .vs-in { display:flex; gap:8px; flex-wrap:wrap; }
+    .vs-in input { flex:1; min-width:240px; height:40px; border:1px solid #d5dbe1; border-radius:8px; padding:0 12px; font-size:14px; }
+    .vsv { margin-top:12px; border:1px solid #dbe6f3; background:#f6f9fd; border-radius:10px; padding:14px 16px; }
+    .vsv-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+    .vsv-head b { font-size:16px; display:block; }
+    .vsv-head small { color:#6b7681; }
+    .vsv-lbl { display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#6b7681; }
+    .vsv-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px 16px; }
+    .vsv-grid b { font-size:14px; font-weight:600; word-break:break-word; }
+    .vsv-sum, .vsv-foot { font-size:12px; color:#6b7681; margin:10px 0 0; }
+    .vsv-btns { display:flex; gap:6px; }
+    .vsv-btns button { border:1px solid #d5dbe1; background:#fff; border-radius:7px; padding:5px 10px; font-size:12px; cursor:pointer; }
+    .vsv-err { margin-top:10px; padding:8px 10px; background:#fff6dd; border:1px solid #f1d48a; border-radius:8px; font-size:12px; color:#7a5300; }
+    </style>
+    <script>
+    // Posisi kapal
+    (function() {
+        var card = $('#vs-card'); if (!card.length) { return; }
+        var cid = card.data('cid');
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function post(data, ok) {
+            var fd = new FormData(); fd.append('cid', cid); Object.keys(data).forEach(function(k) { fd.append(k, data[k]); });
+            return fetch('vessel-api.php', { method: 'POST', credentials: 'same-origin', body: fd }).then(function(r) { return r.json(); })
+                .then(function(res) { if (res && res.success) { ok(res); } else { $('#vs-msg').html('<span style="color:#c8151f">' + esc(res ? res.message : 'Tidak ada respons') + '</span>'); } })
+                .catch(function() { $('#vs-msg').html('<span style="color:#c8151f">Gagal menghubungi server.</span>'); });
+        }
+        var labels = { status: 'Status', destination: 'Tujuan (AIS)', eta: 'ETA kapal', current_port: 'Pelabuhan saat ini', last_port: 'Pelabuhan terakhir', atd: 'Berangkat', speed: 'Kecepatan', course: 'Arah', position: 'Posisi', updated: 'Posisi dilaporkan' };
+        function draw(v) {
+            if (!v) { $('#vs-view').html(''); return; }
+            $('#vs-input').val(v.url || v.mmsi || v.imo);
+            var d = v.data || {}, h = '<div class="vsv">';
+            if (d.name) {
+                h += '<div class="vsv-head"><div><span class="vsv-lbl">Kapal</span><b>' + esc(d.name) + '</b><small>' + esc([d.type, d.flag ? 'Bendera ' + d.flag : '', v.mmsi ? 'MMSI ' + v.mmsi : ''].filter(Boolean).join(' · ')) + '</small></div>';
+                h += '<div class="vsv-btns"><button type="button" id="vs-refresh"><i class="fa fa-refresh"></i> Perbarui</button><button type="button" id="vs-remove">Hapus</button></div></div><div class="vsv-grid">';
+                var any = false;
+                Object.keys(labels).forEach(function(k) { if (d[k]) { any = true; h += '<div><span class="vsv-lbl">' + labels[k] + '</span><b>' + esc(d[k]) + '</b></div>'; } });
+                h += '</div>';
+                if (!any && d.summary) { h += '<p class="vsv-sum">' + esc(d.summary) + '</p>'; }
+                h += '<p class="vsv-foot">Sumber: ' + esc(d.source || '') + ' · terakhir dibaca ' + esc(v.ago || '-') + '</p>';
+            } else {
+                h += '<div class="vsv-head"><div><span class="vsv-lbl">Kapal</span><b>Data belum terbaca</b><small>' + esc(v.mmsi ? 'MMSI ' + v.mmsi : (v.imo ? 'IMO ' + v.imo : v.url)) + '</small></div><div class="vsv-btns"><button type="button" id="vs-refresh"><i class="fa fa-refresh"></i> Coba lagi</button><button type="button" id="vs-remove">Hapus</button></div></div>';
+                h += '<p class="vsv-sum">Bagian posisi kapal belum tampil ke customer sampai datanya berhasil terbaca.</p>';
+            }
+            if (v.error) { h += '<div class="vsv-err"><b>Pembacaan terakhir gagal:</b> ' + esc(v.error) + '</div>'; }
+            $('#vs-view').html(h + '</div>');
+        }
+        $('#vs-save').on('click', function() {
+            var val = $.trim($('#vs-input').val()); if (!val) { $('#vs-input').focus(); return; }
+            var b = $(this).prop('disabled', true); $('#vs-msg').text('Membaca data kapal... (bisa sampai 20 detik)');
+            post({ action: 'save', input: val }, function(res) {
+                $('#vs-msg').html(res.read ? '<span style="color:#17794f">Data kapal berhasil dibaca.</span>' : '<span style="color:#a86a00">Link tersimpan, tapi data belum terbaca. Detail di bawah.</span>');
+                draw(res.vessel);
+                if (res.debug && res.debug.length) { $('#vs-debug').show(); $('#vs-debug-pre').text(JSON.stringify(res.debug, null, 2)); }
+            }).then(function() { b.prop('disabled', false); });
+        });
+        $('#vs-view').on('click', '#vs-refresh', function() {
+            $('#vs-msg').text('Memperbarui...');
+            post({ action: 'refresh' }, function(res) { $('#vs-msg').text(res.read ? 'Diperbarui.' : ''); draw(res.vessel); });
+        });
+        $('#vs-view').on('click', '#vs-remove', function() {
+            if (!confirm('Hapus link kapal dari pengiriman ini?')) { return; }
+            post({ action: 'remove' }, function() { $('#vs-msg').text('Link kapal dihapus.'); $('#vs-input').val(''); draw(null); $('#vs-debug').hide(); });
+        });
+        post({ action: 'get' }, function(res) { draw(res.vessel); });
+    })();
+    </script>
     <script>
     // Foto surat jalan (POD)
     (function() {

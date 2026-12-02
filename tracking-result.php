@@ -230,6 +230,15 @@ if ($cons) {
         .trk-table .num { text-align: right; white-space: nowrap; }
         .trk-table tfoot td { font-weight: 700; background: #f5f7f8; border-bottom: 0; }
         .trk-scroll { overflow-x: auto; }
+        .trk-vs-head { margin-bottom: 12px; }
+        .trk-vs-head b { display: block; font-size: 1.7rem; font-weight: 800; color: #0d47a1; margin-top: 2px; }
+        .trk-vs-head small { font-size: 1.15rem; color: #78909c; }
+        .trk-vs-lbl { display: block; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; color: #78909c; font-weight: 700; }
+        .trk-vs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; }
+        .trk-vs-grid b { display: block; font-size: 1.3rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+        .trk-vs-sum { font-size: 1.25rem; color: #455a64; margin: 0; }
+        .trk-vs-foot { font-size: 1.1rem; color: #90a4ae; margin: 12px 0 0; }
+        @media (max-width: 640px) { .trk-vs-grid { grid-template-columns: 1fr 1fr; } }
         @media (max-width: 760px) {
             .trk-top, .trk-parties { grid-template-columns: 1fr; }
             .trk-info { grid-template-columns: 1fr 1fr; }
@@ -319,6 +328,21 @@ if ($cons) {
                     <div class="trk-note"><b>Catatan:</b> <?php echo $e($comments); ?></div>
                 <?php endif; ?>
             </section>
+
+            <?php
+            // Posisi kapal (hanya bila admin sudah memasang link kapal dan datanya terbaca)
+            $vs_html = '';
+            try {
+                require_once __DIR__ . '/deprixa/vessel-lib.php';
+                $vs = vs_row($cid) ? vs_get($cid) : null;
+                $vs_html = ($vs && ($status ?? '') !== 'Delivered') ? vs_card_html($vs, $e, 'trk-vs') : '';
+            } catch (Throwable $ex) { error_log('tracking vessel: ' . $ex->getMessage()); }
+            if ($vs_html !== ''): ?>
+            <section class="trk-card">
+                <h3>Posisi Kapal</h3>
+                <?php echo $vs_html; ?>
+            </section>
+            <?php endif; ?>
 
             <section class="trk-card">
                 <h3>Cargo Details</h3>
