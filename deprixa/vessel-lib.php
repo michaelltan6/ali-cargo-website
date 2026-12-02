@@ -17,6 +17,60 @@ function vs_ensure_table() {
         cid INT NOT NULL PRIMARY KEY, url VARCHAR(500) NOT NULL DEFAULT '', mmsi VARCHAR(12) NOT NULL DEFAULT '', imo VARCHAR(10) NOT NULL DEFAULT '',
         data TEXT, fetched_at VARCHAR(19) DEFAULT NULL, tried_at VARCHAR(19) DEFAULT NULL, error VARCHAR(250) NOT NULL DEFAULT '',
         updated_by VARCHAR(100) NOT NULL DEFAULT '', updated_at VARCHAR(19) NOT NULL DEFAULT '')");
+    foreach (["arrived_at VARCHAR(30) DEFAULT NULL", "arrived_port VARCHAR(80) NOT NULL DEFAULT ''"] as $col) {
+        try { $dbConn->exec("ALTER TABLE courier_vessel ADD COLUMN $col"); } catch (Exception $e) { /* sudah ada */ }
+    }
+}
+
+// ---- deteksi kapal sudah tiba di kota tujuan pengiriman ----
+// Kode pelabuhan (UN/LOCODE) dan nama pelabuhan yang melayani kota tujuan.
+function vs_port_alias() {
+    return [
+        'JAKARTA' => ['IDJKT', 'TANJUNG PRIOK', 'TG PRIOK'], 'SURABAYA' => ['IDSUB', 'TANJUNG PERAK', 'TG PERAK'], 'SEMARANG' => ['IDSRG', 'TANJUNG EMAS'],
+        'MEDAN' => ['IDBLW', 'BELAWAN'], 'MAKASSAR' => ['IDMAK', 'UJUNG PANDANG', 'SOEKARNO HATTA'], 'BALIKPAPAN' => ['IDBPN', 'SEMAYANG', 'KARIANGAU'],
+        'SAMARINDA' => ['IDSRI', 'PALARAN'], 'BANJARMASIN' => ['IDBDJ', 'TRISAKTI'], 'PONTIANAK' => ['IDPNK', 'DWIKORA', 'KIJING'],
+        'MANADO' => ['IDMDC', 'IDBIT', 'BITUNG'], 'BITUNG' => ['IDBIT'], 'PALU' => ['IDPLW', 'PANTOLOAN'], 'KENDARI' => ['IDKDI', 'BUNGKUTOKO'],
+        'AMBON' => ['IDAMQ', 'YOS SUDARSO'], 'TERNATE' => ['IDTTE', 'AHMAD YANI'], 'SORONG' => ['IDSOQ'], 'JAYAPURA' => ['IDDJJ'],
+        'MERAUKE' => ['IDMKQ'], 'TIMIKA' => ['IDTIM', 'AMAMAPARE', 'POMAKO'], 'MANOKWARI' => ['IDMKW'], 'BIAK' => ['IDBIK'],
+        'KUPANG' => ['IDKOE', 'TENAU'], 'ENDE' => ['IDENE'], 'MAUMERE' => ['IDMOF', 'LORENS SAY'], 'BIMA' => ['IDBMU'], 'SUMBAWA' => ['IDSWQ', 'BADAS'],
+        'MATARAM' => ['IDAMI', 'LEMBAR'], 'DENPASAR' => ['IDBOA', 'BENOA'], 'TARAKAN' => ['IDTRK', 'MALUNDUNG'], 'BERAU' => ['IDBEJ', 'TANJUNG REDEB'],
+        'SAMPIT' => ['IDSMQ'], 'PANGKALAN BUN' => ['IDPKN', 'KUMAI'], 'KETAPANG' => ['IDKTG'], 'BATAM' => ['IDBTH', 'BATU AMPAR'],
+        'PANGKAL PINANG' => ['IDPGK', 'PANGKAL BALAM'], 'BELITUNG' => ['IDTJQ', 'TANJUNG PANDAN'], 'PADANG' => ['IDPDG', 'TELUK BAYUR'],
+        'PALEMBANG' => ['IDPLM', 'BOOM BARU'], 'PEKANBARU' => ['IDPKU', 'IDDUM', 'DUMAI'], 'DUMAI' => ['IDDUM'], 'GORONTALO' => ['IDGTO'],
+        'LUWUK' => ['IDLUW'], 'TOLITOLI' => ['IDTLI'], 'BAU BAU' => ['IDBUW', 'BAUBAU'], 'TUAL' => ['IDTUA'], 'SAUMLAKI' => ['IDSXK'], 'NABIRE' => ['IDNBX'],
+        'FAKFAK' => ['IDFKQ', 'FAK FAK'], 'SERUI' => ['IDZRI'], 'LABUAN BAJO' => ['IDLBJ'], 'WAINGAPU' => ['IDWGP'], 'TANJUNG PINANG' => ['IDTNJ', 'SRI BINTAN'],
+    ];
+}
+function vs_norm($t) { return trim(preg_replace('/\s+/', ' ', preg_replace('/[^A-Z0-9 ]/', ' ', strtoupper((string)$t)))); }
+
+// Apakah teks pelabuhan dari AIS sama dengan kota tujuan kita?
+function vs_port_match($portText, $destCity) {
+    $p = vs_norm($portText); $c = vs_norm($destCity);
+    if ($p === '' || $c === '') { return false; }
+    $c = trim(preg_replace('/^(KOTA|KAB|KABUPATEN)\s+/', '', $c));
+    $pc = str_replace(' ', '', $p);
+    if (strpos($p, $c) !== false || (strlen($p) >= 4 && strpos($c, $p) !== false)) { return true; }
+    foreach (vs_port_alias() as $city => $aliases) {
+        if (strpos($c, $city) === false) { continue; }
+        foreach ($aliases as $a) {
+            $an = vs_norm($a);
+            if (strpos($p, $an) !== false || strpos($pc, str_replace(' ', '', $an)) !== false) { return true; }
+        }
+    }
+    return false;
+}
+
+// Kapal dianggap tiba kalau pelabuhan saat ini = kota tujuan, atau status sandar/labuh dengan tujuan AIS = kota tujuan.
+function vs_arrival($d, $destCity) {
+    $docked = preg_match('/moored|at anchor|anchored|in port|berth|sandar|labuh/i', (string)($d['status'] ?? '')) || !empty($d['current_port']);
+    $port = '';
+    if (!empty($d['current_port']) && vs_port_match($d['current_port'], $destCity)) { $port = $d['current_port']; }
+    elseif ($docked && !empty($d['destination']) && vs_port_match($d['destination'], $destCity) && preg_match('/moored|at anchor|anchored|in port|berth/i', (string)($d['status'] ?? ''))) { $port = $d['destination']; }
+    if ($port === '') { return null; }
+    $ata = $d['ata'] ?? ($d['updated'] ?? '');
+    if (preg_match('/^ID ?[A-Z]{3}$/', vs_norm($port))) { $port = ucwords(strtolower(trim($destCity))); }
+    if ($ata === '') { $ata = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i') . ' WIB'; }
+    return ['port' => $port, 'ata' => $ata];
 }
 
 // Ambil MMSI / IMO dari link atau angka yang ditempel admin.
@@ -131,6 +185,7 @@ function vs_label_map() {
         'position' => ['position', 'coordinates', 'latitude / longitude', 'lat / lon'],
         'current_port' => ['current port', 'port', 'in port'],
         'last_port' => ['last port', 'previous port', 'departure port', 'last port of call', 'from'],
+        'ata' => ['ata', 'arrived', 'arrival', 'actual time of arrival', 'ata (utc)', 'arrival time'],
         'atd' => ['atd', 'departure', 'departed', 'actual time of departure', 'atd (utc)'],
         'updated' => ['position received', 'last position', 'last report', 'last update', 'last seen', 'received', 'position update'],
     ];
@@ -189,24 +244,30 @@ function vs_row($cid) {
 }
 
 // Data kapal untuk ditampilkan. Diperbarui otomatis kalau sudah lewat 2 jam.
-function vs_get($cid, $force = false) {
+function vs_get($cid, $force = false, $destCity = null) {
     $r = vs_row($cid);
     if (!$r) { return null; }
+    if ($destCity === null) { $c = dbFetchAssoc(dbQuery("SELECT pickup_time FROM courier WHERE cid = ?", [(int)$cid])); $destCity = (string)($c['pickup_time'] ?? ''); }
+    if (!empty($r['arrived_at'])) { $force = false; }
     $now = time();
     $stale = !$r['fetched_at'] || $now - strtotime($r['fetched_at']) > VS_TTL;
     $cool = $r['tried_at'] && $now - strtotime($r['tried_at']) < VS_RETRY_FAIL;
-    if ($force || ($stale && !$cool)) {
+    if (empty($r['arrived_at']) && ($force || ($stale && !$cool))) {
         dbQuery("UPDATE courier_vessel SET tried_at = ? WHERE cid = ?", [date('Y-m-d H:i:s'), (int)$cid]);
         list($d, $src, $err) = vs_fetch_now(['url' => $r['url'], 'mmsi' => $r['mmsi'], 'imo' => $r['imo'], 'host' => strtolower(preg_replace('/^www\./', '', (string)parse_url($r['url'], PHP_URL_HOST)))]);
         if ($d) {
             dbQuery("UPDATE courier_vessel SET data = ?, fetched_at = ?, error = '' WHERE cid = ?", [json_encode($d, JSON_UNESCAPED_UNICODE), date('Y-m-d H:i:s'), (int)$cid]);
+            // kapal sudah tiba di kota tujuan: berhenti memantau
+            $arr = vs_arrival($d, $destCity);
+            if ($arr) { dbQuery("UPDATE courier_vessel SET arrived_at = ?, arrived_port = ? WHERE cid = ?", [mb_substr($arr['ata'], 0, 30), mb_substr($arr['port'], 0, 80), (int)$cid]); }
         } else {
             dbQuery("UPDATE courier_vessel SET error = ? WHERE cid = ?", [mb_substr($err, 0, 250), (int)$cid]);
         }
         $r = vs_row($cid);
     }
     $d = json_decode((string)$r['data'], true) ?: [];
-    return ['data' => $d, 'fetched_at' => $r['fetched_at'], 'error' => $r['error'], 'url' => $r['url'], 'mmsi' => $r['mmsi'], 'imo' => $r['imo']];
+    return ['data' => $d, 'fetched_at' => $r['fetched_at'], 'error' => $r['error'], 'url' => $r['url'], 'mmsi' => $r['mmsi'], 'imo' => $r['imo'],
+        'arrived_at' => $r['arrived_at'] ?? null, 'arrived_port' => $r['arrived_port'] ?? '', 'dest' => $destCity];
 }
 
 function vs_ago($ts) {
@@ -230,7 +291,13 @@ function vs_card_html($v, $h, $cls = 'vs') {
     $o = '<div class="' . $cls . '"><div class="' . $cls . '-head"><div><span class="' . $cls . '-lbl">Kapal</span><b>' . $h($d['name']) . '</b>';
     $meta = array_filter([$d['type'] ?? '', !empty($d['flag']) ? 'Bendera ' . $d['flag'] : '', !empty($v['mmsi']) ? 'MMSI ' . $v['mmsi'] : (!empty($d['mmsi']) ? 'MMSI ' . $d['mmsi'] : '')]);
     if ($meta) { $o .= '<small>' . $h(implode(' · ', $meta)) . '</small>'; }
-    $o .= '</div></div><div class="' . $cls . '-grid">';
+    $o .= '</div></div>';
+    if (!empty($v['arrived_at'])) {
+        $o .= '<div class="' . $cls . '-arr"><b>&#10003; Kapal sudah tiba di ' . $h($v['arrived_port'] ?: $v['dest']) . '</b><span>ATA: ' . $h($v['arrived_at']) . '</span></div>';
+        $o .= '<p class="' . $cls . '-foot">Pemantauan kapal dihentikan setelah tiba. Proses selanjutnya (bongkar dan antar ke penerima) mengikuti riwayat pengiriman di bawah.</p></div>';
+        return $o;
+    }
+    $o .= '<div class="' . $cls . '-grid">';
     $any = false;
     foreach ($rows as $k => $val) { if (trim((string)$val) !== '') { $any = true; $o .= '<div><span class="' . $cls . '-lbl">' . $h($k) . '</span><b>' . $h($val) . '</b></div>'; } }
     $o .= '</div>';

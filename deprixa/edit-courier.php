@@ -734,6 +734,10 @@ if ($count > 0) {
     .vsv-sum, .vsv-foot { font-size:12px; color:#6b7681; margin:10px 0 0; }
     .vsv-btns { display:flex; gap:6px; }
     .vsv-btns button { border:1px solid #d5dbe1; background:#fff; border-radius:7px; padding:5px 10px; font-size:12px; cursor:pointer; }
+    .vsv-arr { grid-column: 1 / -1; background:#e7f6ee; border:1px solid #c3e7d3; color:#145c3c; border-radius:8px; padding:10px 12px; font-size:13px; }
+    .vsv-arr b { font-size:14px; }
+    .vsv-arr span { color:#3d6b55; font-size:12px; }
+    .vsv-arr button { margin-top:6px; border:1px solid #9fd3b6; background:#fff; border-radius:6px; padding:3px 8px; font-size:12px; cursor:pointer; }
     .vsv-err { margin-top:10px; padding:8px 10px; background:#fff6dd; border:1px solid #f1d48a; border-radius:8px; font-size:12px; color:#7a5300; }
     </style>
     <script>
@@ -757,7 +761,11 @@ if ($count > 0) {
                 h += '<div class="vsv-head"><div><span class="vsv-lbl">Kapal</span><b>' + esc(d.name) + '</b><small>' + esc([d.type, d.flag ? 'Bendera ' + d.flag : '', v.mmsi ? 'MMSI ' + v.mmsi : ''].filter(Boolean).join(' · ')) + '</small></div>';
                 h += '<div class="vsv-btns"><button type="button" id="vs-refresh"><i class="fa fa-refresh"></i> Perbarui</button><button type="button" id="vs-remove">Hapus</button></div></div><div class="vsv-grid">';
                 var any = false;
+                if (v.arrived_at) {
+                    h += '</div><div class="vsv-arr"><b>&#10003; Kapal sudah tiba di ' + esc(v.arrived_port || v.dest) + '</b> &middot; ATA ' + esc(v.arrived_at) + '<br><span>Pemantauan dihentikan. Customer melihat keterangan tiba ini.</span> <button type="button" id="vs-resume">Salah deteksi? Pantau lagi</button></div><div>';
+                } else {
                 Object.keys(labels).forEach(function(k) { if (d[k]) { any = true; h += '<div><span class="vsv-lbl">' + labels[k] + '</span><b>' + esc(d[k]) + '</b></div>'; } });
+                }
                 h += '</div>';
                 if (!any && d.summary) { h += '<p class="vsv-sum">' + esc(d.summary) + '</p>'; }
                 h += '<p class="vsv-foot">Sumber: ' + esc(d.source || '') + ' · terakhir dibaca ' + esc(v.ago || '-') + '</p>';
@@ -780,6 +788,10 @@ if ($count > 0) {
         $('#vs-view').on('click', '#vs-refresh', function() {
             $('#vs-msg').text('Memperbarui...');
             post({ action: 'refresh' }, function(res) { $('#vs-msg').text(res.read ? 'Diperbarui.' : ''); draw(res.vessel); });
+        });
+        $('#vs-view').on('click', '#vs-resume', function() {
+            $('#vs-msg').text('Memantau lagi...');
+            post({ action: 'resume' }, function(res) { $('#vs-msg').text(''); draw(res.vessel); });
         });
         $('#vs-view').on('click', '#vs-remove', function() {
             if (!confirm('Hapus link kapal dari pengiriman ini?')) { return; }

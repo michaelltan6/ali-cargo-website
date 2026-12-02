@@ -18,7 +18,7 @@ try {
     if (!dbFetchAssoc(dbQuery("SELECT cid FROM courier WHERE cid = ?", [$cid]))) { vs_fail('Pengiriman tidak ditemukan.'); }
     $act = (string)($_POST['action'] ?? '');
     $me = (string)($_SESSION['user_name'] ?? '');
-    $view = function ($v) { return $v ? ['data' => $v['data'], 'fetched' => $v['fetched_at'], 'ago' => vs_ago($v['fetched_at']), 'error' => $v['error'], 'url' => $v['url'], 'mmsi' => $v['mmsi'], 'imo' => $v['imo']] : null; };
+    $view = function ($v) { return $v ? ['data' => $v['data'], 'fetched' => $v['fetched_at'], 'ago' => vs_ago($v['fetched_at']), 'error' => $v['error'], 'url' => $v['url'], 'mmsi' => $v['mmsi'], 'imo' => $v['imo'], 'arrived_at' => $v['arrived_at'], 'arrived_port' => $v['arrived_port'], 'dest' => $v['dest']] : null; };
 
     if ($act === 'get') { vs_ok(['vessel' => $view(vs_row($cid) ? vs_get($cid) : null)]); }
 
@@ -31,6 +31,11 @@ try {
         dbQuery("DELETE FROM courier_vessel WHERE cid = ?", [$cid]);
         dbQuery("INSERT INTO courier_vessel (cid, url, mmsi, imo, data, fetched_at, tried_at, error, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [$cid, $p['url'], $p['mmsi'], $p['imo'], $d ? json_encode($d, JSON_UNESCAPED_UNICODE) : null, $d ? $now : null, $now, $d ? '' : mb_substr($err, 0, 250), $me, $now]);
+        if ($d) {
+            $c = dbFetchAssoc(dbQuery("SELECT pickup_time FROM courier WHERE cid = ?", [$cid]));
+            $arr = vs_arrival($d, (string)($c['pickup_time'] ?? ''));
+            if ($arr) { dbQuery("UPDATE courier_vessel SET arrived_at = ?, arrived_port = ? WHERE cid = ?", [mb_substr($arr['ata'], 0, 30), mb_substr($arr['port'], 0, 80), $cid]); }
+        }
         vs_ok(['vessel' => $view(vs_get($cid)), 'read' => (bool)$d, 'message' => $d ? '' : $err, 'debug' => $debug]);
     }
 
@@ -38,6 +43,13 @@ try {
         if (!vs_row($cid)) { vs_fail('Belum ada link kapal.'); }
         $v = vs_get($cid, true);
         vs_ok(['vessel' => $view($v), 'read' => $v['error'] === '', 'message' => $v['error']]);
+    }
+
+    if ($act === 'resume') {
+        // status "tiba" salah terdeteksi: pantau lagi
+        dbQuery("UPDATE courier_vessel SET arrived_at = NULL, arrived_port = '' WHERE cid = ?", [$cid]);
+        $v = vs_get($cid, true);
+        vs_ok(['vessel' => $view($v)]);
     }
 
     if ($act === 'remove') { dbQuery("DELETE FROM courier_vessel WHERE cid = ?", [$cid]); vs_ok(); }

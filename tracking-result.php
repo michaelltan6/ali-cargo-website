@@ -236,6 +236,9 @@ if ($cons) {
         .trk-vs-lbl { display: block; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; color: #78909c; font-weight: 700; }
         .trk-vs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; }
         .trk-vs-grid b { display: block; font-size: 1.3rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+        .trk-vs-arr { background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 8px; padding: 12px 14px; }
+        .trk-vs-arr b { display: block; font-size: 1.5rem; color: #1b5e20; }
+        .trk-vs-arr span { font-size: 1.25rem; color: #2e7d32; }
         .trk-vs-sum { font-size: 1.25rem; color: #455a64; margin: 0; }
         .trk-vs-foot { font-size: 1.1rem; color: #90a4ae; margin: 12px 0 0; }
         @media (max-width: 640px) { .trk-vs-grid { grid-template-columns: 1fr 1fr; } }

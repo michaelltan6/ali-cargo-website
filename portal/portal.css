@@ -118,3 +118,6 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .pt-vs-grid b { display: block; font-size: 14px; word-break: break-word; }
 .pt-vs-sum { font-size: 14px; color: #4a5560; margin: 0; }
 .pt-vs-foot { font-size: 12px; color: #8a949e; margin: 12px 0 0; }
+.pt-vs-arr { background: #e7f6ee; border: 1px solid #c3e7d3; border-radius: 10px; padding: 12px 14px; }
+.pt-vs-arr b { display: block; font-size: 15px; color: #145c3c; }
+.pt-vs-arr span { font-size: 13px; color: #2e6b4c; }
