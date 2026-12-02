@@ -294,7 +294,7 @@ function vs_card_html($v, $h, $cls = 'vs') {
     $o .= '</div></div>';
     if (!empty($v['arrived_at'])) {
         $o .= '<div class="' . $cls . '-arr"><b>&#10003; Kapal sudah tiba di ' . $h($v['arrived_port'] ?: $v['dest']) . '</b><span>ATA: ' . $h($v['arrived_at']) . '</span></div>';
-        $o .= '<p class="' . $cls . '-foot">Pemantauan kapal dihentikan setelah tiba. Proses selanjutnya (bongkar dan antar ke penerima) mengikuti riwayat pengiriman di bawah.</p></div>';
+        $o .= '</div>';
         return $o;
     }
     $o .= '<div class="' . $cls . '-grid">';
@@ -302,6 +302,6 @@ function vs_card_html($v, $h, $cls = 'vs') {
     foreach ($rows as $k => $val) { if (trim((string)$val) !== '') { $any = true; $o .= '<div><span class="' . $cls . '-lbl">' . $h($k) . '</span><b>' . $h($val) . '</b></div>'; } }
     $o .= '</div>';
     if (!$any && !empty($d['summary'])) { $o .= '<p class="' . $cls . '-sum">' . $h($d['summary']) . '</p>'; }
-    $o .= '<p class="' . $cls . '-foot">Data AIS dari ' . $h($d['source'] ?? 'MyShipTracking') . ', diperbarui ' . $h(vs_ago($v['fetched_at'])) . '. ETA kapal adalah perkiraan dari kapal dan bisa berubah.</p></div>';
+    $o .= '</div>';
     return $o;
 }

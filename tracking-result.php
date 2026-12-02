@@ -319,11 +319,11 @@ if ($cons) {
                     <?php if ($step === 3): ?>
                         <div class="trk-lbl">Pengiriman selesai</div>
                         <div class="big"><?php echo $deliv_text !== '' ? $e($deliv_text) : 'Sudah diterima'; ?></div>
-                        <div class="sub"><?php echo $eta_text !== '' ? 'Estimasi awal: ' . $e($eta_text) : 'Terima kasih telah menggunakan ALI Cargo'; ?></div>
+                        <?php if ($eta_text !== ''): ?><div class="sub">Estimasi awal: <?php echo $e($eta_text); ?></div><?php endif; ?>
                     <?php else: ?>
                         <div class="trk-lbl">Estimasi tiba (ETA)</div>
                         <div class="big"><?php echo $eta_text !== '' ? $e($eta_text) : 'Belum ditentukan'; ?></div>
-                        <div class="sub"><?php echo $eta_text !== '' ? 'Estimasi dapat berubah mengikuti kondisi di lapangan' : 'Jadwal akan diperbarui oleh tim kami'; ?></div>
+                        
                     <?php endif; ?>
                 </section>
             </div>

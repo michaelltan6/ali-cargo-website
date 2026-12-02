@@ -16,29 +16,23 @@ function trip_progress($etd, $eta, $delivered, $deliveredDate = '', $arrived = f
     if ($e < $s) { $e = $s; }
     $today = strtotime((new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'));
     $total = max(1, (int)round(($e - $s) / 86400));
-    $dayN = (int)floor(($today - $s) / 86400);   // 0 = hari berangkat
     $out = ['etd' => $s, 'eta' => $e, 'total' => $total];
     if ($delivered) {
-        $d = tp_day($deliveredDate);
-        $late = $d ? (int)round(($d - $e) / 86400) : 0;
-        return $out + ['pct' => 100, 'state' => 'done', 'label' => 'Sudah diterima',
-            'sub' => $d ? ($late > 0 ? 'Tiba ' . $late . ' hari setelah ETA' : ($late < 0 ? 'Tiba ' . abs($late) . ' hari lebih cepat dari ETA' : 'Tiba tepat sesuai ETA')) : ''];
+        return $out + ['pct' => 100, 'state' => 'done', 'label' => 'Terkirim', 'sub' => ''];
     }
     if ($today < $s) {
         $n = (int)round(($s - $today) / 86400);
-        return $out + ['pct' => 0, 'state' => 'wait', 'label' => 'Menunggu keberangkatan', 'sub' => $n === 1 ? 'Berangkat besok' : 'Berangkat ' . $n . ' hari lagi'];
+        return $out + ['pct' => 0, 'state' => 'wait', 'label' => $n === 1 ? 'Berangkat besok' : 'Berangkat ' . $n . ' hari lagi', 'sub' => ''];
     }
     if ($today > $e) {
         $n = (int)round(($today - $e) / 86400);
-        return $out + ['pct' => 100, 'state' => 'late', 'label' => $arrived ? 'Kapal sudah tiba, menunggu bongkar dan antar' : 'Melewati ETA ' . $n . ' hari',
-            'sub' => $arrived ? '' : 'Tim kami sedang memantau. Riwayat di bawah diperbarui saat ada perkembangan.'];
+        return $out + ['pct' => 100, 'state' => 'late', 'label' => $arrived ? 'Kapal sudah tiba' : 'Lewat ETA ' . $n . ' hari', 'sub' => ''];
     }
     $left = (int)round(($e - $today) / 86400);
     $pct = (int)round(min(100, max(0, ($today - $s) / ($e - $s ?: 1) * 100)));
     if ($arrived) { $pct = max($pct, 90); }
     return $out + ['pct' => $pct, 'state' => 'go',
-        'label' => $arrived ? 'Kapal sudah tiba di pelabuhan tujuan' : ($left === 0 ? 'Estimasi tiba hari ini' : 'Dalam perjalanan, hari ke-' . ($dayN + 1) . ' dari ' . ($total + 1)),
-        'sub' => $arrived ? 'Menunggu bongkar muat dan pengantaran ke penerima' : ($left === 0 ? '' : 'Sisa sekitar ' . $left . ' hari menuju ETA')];
+        'label' => $arrived ? 'Kapal sudah tiba' : ($left === 0 ? 'Tiba hari ini' : 'Sisa ' . $left . ' hari'), 'sub' => ''];
 }
 
 function tp_date($t) {
