@@ -32,7 +32,7 @@ function trip_progress($etd, $eta, $delivered, $deliveredDate = '', $arrived = f
     $pct = (int)round(min(100, max(0, ($today - $s) / ($e - $s ?: 1) * 100)));
     if ($arrived) { $pct = max($pct, 90); }
     return $out + ['pct' => $pct, 'state' => 'go',
-        'label' => $arrived ? 'Kapal sudah tiba' : ($left === 0 ? 'Tiba hari ini' : 'Sisa ' . $left . ' hari'), 'sub' => ''];
+        'label' => $arrived ? 'Kapal sudah tiba' : ($left === 0 ? 'Tiba hari ini' : ''), 'sub' => ''];
 }
 
 function tp_date($t) {

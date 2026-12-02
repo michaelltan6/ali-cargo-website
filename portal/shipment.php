@@ -66,13 +66,6 @@ if ($tpHtml !== '') { ?><section class="pt-card"><?php echo $tpHtml; ?></section
     </section>
 </div>
 
-<?php if ($vsHtml !== '') { ?>
-<section class="pt-card">
-    <h2>Posisi kapal</h2>
-    <?php echo $vsHtml; ?>
-</section>
-<?php } ?>
-
 <section class="pt-card">
     <h2>Surat jalan / bukti terima</h2>
     <?php if (!$pods) { ?>
@@ -105,6 +98,13 @@ if ($tpHtml !== '') { ?><section class="pt-card"><?php echo $tpHtml; ?></section
     </table></div>
     <?php } ?>
 </section>
+
+<?php if ($vsHtml !== '') { ?>
+<section class="pt-card">
+    <h2>Vessel tracking</h2>
+    <?php echo $vsHtml; ?>
+</section>
+<?php } ?>
 
 <section class="pt-card">
     <h2>Riwayat</h2>

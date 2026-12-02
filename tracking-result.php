@@ -362,21 +362,6 @@ if ($cons) {
                 <?php endif; ?>
             </section>
 
-            <?php
-            // Posisi kapal (hanya bila admin sudah memasang link kapal dan datanya terbaca)
-            $vs_html = '';
-            try {
-                require_once __DIR__ . '/deprixa/vessel-lib.php';
-                $vs = vs_row($cid) ? vs_get($cid) : null;
-                $vs_html = ($vs && ($status ?? '') !== 'Delivered') ? vs_card_html($vs, $e, 'trk-vs') : '';
-            } catch (Throwable $ex) { error_log('tracking vessel: ' . $ex->getMessage()); }
-            if ($vs_html !== ''): ?>
-            <section class="trk-card">
-                <h3>Posisi Kapal</h3>
-                <?php echo $vs_html; ?>
-            </section>
-            <?php endif; ?>
-
             <section class="trk-card">
                 <h3>Cargo Details</h3>
                 <div class="trk-scroll">
@@ -406,6 +391,21 @@ if ($cons) {
                 </div>
             </section>
 
+            <?php
+            // Vessel tracking (hanya bila admin sudah memasang link kapal dan datanya terbaca)
+            $vs_html = '';
+            try {
+                require_once __DIR__ . '/deprixa/vessel-lib.php';
+                $vs = vs_row($cid) ? vs_get($cid) : null;
+                $vs_html = ($vs && ($status ?? '') !== 'Delivered') ? vs_card_html($vs, $e, 'trk-vs') : '';
+            } catch (Throwable $ex) { error_log('tracking vessel: ' . $ex->getMessage()); }
+            if ($vs_html !== ''): ?>
+            <section class="trk-card">
+                <h3>Vessel Tracking</h3>
+                <?php echo $vs_html; ?>
+            </section>
+            <?php endif; ?>
+
             <section class="trk-card">
                 <h3>Travel History</h3>
                 <?php
@@ -430,12 +430,6 @@ if ($cons) {
                     </div>
                 <?php else: ?>
                     <p style="margin:0;color:#78909c">Belum ada riwayat perjalanan.</p>
-                <?php endif; ?>
-                <?php if (!empty($tracking_link)): ?>
-                    <h3 style="margin-top:18px">Live Tracking</h3>
-                    <div class="iframe-container">
-                        <iframe src="<?php echo $e($tracking_link); ?>" allowfullscreen></iframe>
-                    </div>
                 <?php endif; ?>
             </section>
         </div>
