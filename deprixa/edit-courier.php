@@ -294,10 +294,6 @@ if ($count > 0) {
                         <input type="date" name="eta" id="eta" value="<?php echo htmlspecialchars((string)($eta ?? '')); ?>">
                         <small id="eta-hint" class="ac-hint"></small>
                     </div>
-                    <div class="ac-f ac-8">
-                        <label for="tracking_link">Tracking link (opsional)</label>
-                        <input type="text" name="tracking_link" id="tracking_link" value="<?php echo htmlspecialchars($tracking_link ?? ''); ?>" placeholder="https://...">
-                    </div>
                     <div class="ac-f ac-12">
                         <label>Progres pengiriman</label>
                         <div class="ac-prog">

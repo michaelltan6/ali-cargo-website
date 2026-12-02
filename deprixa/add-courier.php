@@ -272,10 +272,6 @@ ob_end_clean();
                         </select>
                     </div>
                     <div class="ac-f ac-12">
-                        <label for="tracking_link">Tracking link (opsional)</label>
-                        <input type="url" name="tracking_link" id="tracking_link" placeholder="https://...">
-                    </div>
-                    <div class="ac-f ac-12">
                         <label for="comments">Catatan pengiriman</label>
                         <textarea name="comments" id="comments" placeholder="Catatan tambahan tentang pengiriman"></textarea>
                     </div>
