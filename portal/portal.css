@@ -121,3 +121,21 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .pt-vs-arr { background: #e7f6ee; border: 1px solid #c3e7d3; border-radius: 10px; padding: 12px 14px; }
 .pt-vs-arr b { display: block; font-size: 15px; color: #145c3c; }
 .pt-vs-arr span { font-size: 13px; color: #2e6b4c; }
+
+/* progress perjalanan */
+.pt-tp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.pt-tp-top b { font-size: 15px; }
+.pt-tp-top span { font-size: 18px; font-weight: 800; color: #17794f; }
+.pt-tp-bar { height: 12px; background: #eceff1; border-radius: 99px; overflow: hidden; }
+.pt-tp-bar i { display: block; height: 100%; background: #22a06b; border-radius: 99px; }
+.pt-tp-late .pt-tp-bar i { background: #f59e0b; } .pt-tp-late .pt-tp-top span { color: #a86a00; }
+.pt-tp-done .pt-tp-bar i { background: #2c55b5; } .pt-tp-done .pt-tp-top span { color: #2c55b5; }
+.pt-tp-wait .pt-tp-top span { color: #8a949e; }
+.pt-tp-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; font-weight: 600; }
+.pt-tp-ends div:last-child { text-align: right; }
+.pt-tp-ends small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #6b7681; font-weight: 700; }
+.pt-tp-sub { margin: 8px 0 0; font-size: 13px; color: #6b7681; }
+.pt-mini { display: block; width: 110px; height: 5px; background: #e6eaee; border-radius: 9px; overflow: hidden; margin-top: 6px; }
+.pt-mini i { display: block; height: 100%; background: #22a06b; }
+.pt-mini-late i { background: #f59e0b; }
+@media (max-width: 760px) { .pt-mini { margin-left: auto; } }

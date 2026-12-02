@@ -230,6 +230,20 @@ if ($cons) {
         .trk-table .num { text-align: right; white-space: nowrap; }
         .trk-table tfoot td { font-weight: 700; background: #f5f7f8; border-bottom: 0; }
         .trk-scroll { overflow-x: auto; }
+        .trk-tp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+        .trk-tp-top b { font-size: 1.5rem; color: #263238; }
+        .trk-tp-top span { font-size: 1.6rem; font-weight: 800; color: #00a65a; }
+        .trk-tp-bar { height: 14px; background: #eceff1; border-radius: 999px; overflow: hidden; }
+        .trk-tp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #43a047, #00a65a); border-radius: 999px; transition: width .6s ease; }
+        .trk-tp-late .trk-tp-bar i { background: linear-gradient(90deg, #fb8c00, #f39c12); }
+        .trk-tp-late .trk-tp-top span { color: #f39c12; }
+        .trk-tp-done .trk-tp-bar i { background: #1565c0; }
+        .trk-tp-done .trk-tp-top span { color: #1565c0; }
+        .trk-tp-wait .trk-tp-top span { color: #90a4ae; }
+        .trk-tp-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 1.3rem; font-weight: 600; color: #37474f; }
+        .trk-tp-ends div:last-child { text-align: right; }
+        .trk-tp-ends small { display: block; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .05em; color: #78909c; font-weight: 700; }
+        .trk-tp-sub { margin: 8px 0 0; font-size: 1.2rem; color: #607d8b; }
         .trk-vs-head { margin-bottom: 12px; }
         .trk-vs-head b { display: block; font-size: 1.7rem; font-weight: 800; color: #0d47a1; margin-top: 2px; }
         .trk-vs-head small { font-size: 1.15rem; color: #78909c; }
@@ -313,6 +327,22 @@ if ($cons) {
                     <?php endif; ?>
                 </section>
             </div>
+
+            <?php
+            // Progress perjalanan dari tanggal berangkat ke ETA
+            $tp_html = '';
+            try {
+                require_once __DIR__ . '/deprixa/progress-lib.php';
+                require_once __DIR__ . '/deprixa/vessel-lib.php';
+                $vrow = vs_row($cid);
+                $tp_html = trip_progress_html(trip_progress($etd ?? '', $eta ?? '', $step === 3, $delivered_date ?? '', !empty($vrow['arrived_at'])), $e, 'trk-tp', $origin, $dest);
+            } catch (Throwable $ex) { error_log('tracking progress: ' . $ex->getMessage()); }
+            if ($tp_html !== ''): ?>
+            <section class="trk-card">
+                <h3>Progress Perjalanan</h3>
+                <?php echo $tp_html; ?>
+            </section>
+            <?php endif; ?>
 
             <section class="trk-card">
                 <h3>Additional Information</h3>

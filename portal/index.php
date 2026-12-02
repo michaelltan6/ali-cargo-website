@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../deprixa/portal-lib.php';
 require_once __DIR__ . '/../deprixa/pod-lib.php';
+require_once __DIR__ . '/../deprixa/progress-lib.php';
 $u = pt_require();
 courier_columns_ready();
 $cust = (int)$u['customer_id'];
@@ -130,7 +131,9 @@ pt_head('Pengiriman', $u);
         <td data-l="Tujuan"><?php echo pt_e($r['pickup_time'] ?? ''); ?></td>
         <td data-l="Penerima"><?php echo pt_e($r['rev_name'] ?? ''); ?></td>
         <td data-l="Status"><span class="pt-pill <?php echo pt_status_class($r['status']); ?>"><?php echo pt_e(pt_status_label($r['status'])); ?></span><?php if (!empty($podN[(int)$r['cid']])) { ?> <a class="pt-pod-tag" href="/portal/shipment.php?no=<?php echo rawurlencode($r['cons_no']); ?>" title="Foto surat jalan tersedia">&#128247; Surat jalan</a><?php } ?></td>
-        <td data-l="ETA"><?php echo pt_e($r['status'] === 'Delivered' ? 'Terkirim ' . pt_date($r['delivered_date'] ?? '') : pt_date($r['eta'] ?? '')); ?></td>
+        <td data-l="ETA"><?php echo pt_e($r['status'] === 'Delivered' ? 'Terkirim ' . pt_date($r['delivered_date'] ?? '') : pt_date($r['eta'] ?? ''));
+            $tp = $r['status'] === 'Delivered' ? null : trip_progress($r['etd'] ?? '', $r['eta'] ?? '', false);
+            if ($tp) { ?><span class="pt-mini pt-mini-<?php echo $tp['state']; ?>" title="<?php echo pt_e($tp['label']); ?>"><i style="width:<?php echo (int)$tp['pct']; ?>%"></i></span><?php } ?></td>
         <td data-l="Invoice"><?php echo pt_e(($r['invoice_no'] ?? '') !== '' ? $r['invoice_no'] : '-'); ?></td>
         <td data-l="Pembayaran"><span class="pt-pill <?php echo $p[1]; ?>"><?php echo pt_e($p[0]); ?></span></td>
     </tr>

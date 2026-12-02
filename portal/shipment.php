@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../deprixa/portal-lib.php';
 require_once __DIR__ . '/../deprixa/pod-lib.php';
 require_once __DIR__ . '/../deprixa/vessel-lib.php';
+require_once __DIR__ . '/../deprixa/progress-lib.php';
 $u = pt_require();
 courier_columns_ready();
 
@@ -33,6 +34,11 @@ pt_head($c['cons_no'], $u);
     <h1><?php echo pt_e($c['cons_no']); ?></h1>
     <span class="pt-pill big <?php echo pt_status_class($c['status']); ?>"><?php echo pt_e(pt_status_label($c['status'])); ?></span>
 </div>
+
+<?php
+$vrow = vs_row((int)$c['cid']);
+$tpHtml = trip_progress_html(trip_progress($c['etd'] ?? '', $c['eta'] ?? '', $c['status'] === 'Delivered', $c['delivered_date'] ?? '', !empty($vrow['arrived_at'])), 'pt_e', 'pt-tp', (string)($c['origin_city'] ?? ''), (string)($c['pickup_time'] ?? ''));
+if ($tpHtml !== '') { ?><section class="pt-card"><?php echo $tpHtml; ?></section><?php } ?>
 
 <div class="pt-grid">
     <section class="pt-card">
