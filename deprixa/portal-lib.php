@@ -127,7 +127,7 @@ function pt_head($title, $user = null) {
 <meta name="robots" content="noindex, nofollow">
 <title><?php echo pt_e($title); ?> · Portal Customer ALI Cargo</title>
 <link rel="icon" type="image/png" href="/logoAli.png">
-<link rel="stylesheet" href="/portal/portal.css?v=1">
+<link rel="stylesheet" href="/portal/portal.css?v=<?php echo @filemtime(__DIR__ . '/../portal/portal.css') ?: 1; ?>">
 </head>
 <body>
 <header class="pt-top">

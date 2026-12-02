@@ -38,7 +38,7 @@ pt_head($c['cons_no'], $u);
 <?php
 $vrow = vs_row((int)$c['cid']);
 $tpHtml = trip_progress_html(trip_progress($c['etd'] ?? '', $c['eta'] ?? '', $c['status'] === 'Delivered', $c['delivered_date'] ?? '', !empty($vrow['arrived_at'])), 'pt_e', 'pt-tp', (string)($c['origin_city'] ?? ''), (string)($c['pickup_time'] ?? ''));
-if ($tpHtml !== '') { ?><section class="pt-card"><?php echo $tpHtml; ?></section><?php } ?>
+if ($tpHtml !== '') { ?><section class="pt-card"><h2>Progress perjalanan</h2><?php echo $tpHtml; ?></section><?php } ?>
 
 <div class="pt-grid">
     <section class="pt-card">

@@ -278,15 +278,47 @@ function vs_ago($ts) {
     return (int)floor($s / 86400) . ' hari lalu';
 }
 
+// Rapikan teks dari situs AIS (bahasa Inggris, UTC) jadi bahasa Indonesia, WIB.
+function vs_nice($k, $v) {
+    $v = trim((string)$v);
+    if ($v === '') { return ''; }
+    if ($k === 'status') {
+        $m = ['under way' => 'Berlayar', 'underway' => 'Berlayar', 'moored' => 'Sandar', 'at anchor' => 'Berlabuh (jangkar)', 'anchored' => 'Berlabuh (jangkar)', 'not under command' => 'Tidak bermanuver', 'restricted manoeuvrability' => 'Manuver terbatas', 'aground' => 'Kandas'];
+        foreach ($m as $en => $id) { if (stripos($v, $en) === 0) { return $id; } }
+        return $v;
+    }
+    if ($k === 'port') { return preg_replace('/,\s*Indonesia$/i', '', $v); }
+    if ($k === 'ago') {
+        if (preg_match('/(\d+)\s*(min|minute|hour|day)s?\s*ago/i', $v, $m)) {
+            $u = ['min' => 'menit', 'minute' => 'menit', 'hour' => 'jam', 'day' => 'hari'][strtolower($m[2])];
+            return $m[1] . ' ' . $u . ' lalu';
+        }
+        return $v;
+    }
+    if ($k === 'time') {
+        $v = trim(preg_replace('/\(.*?\)/', '', $v));
+        $utc = stripos($v, 'UTC') !== false;
+        $raw = trim(str_ireplace('UTC', '', $v));
+        if (!preg_match('/\d{4}/', $raw)) { $raw .= ' ' . date('Y'); $raw = preg_replace('/^(\w+ \d+),\s*(\d{1,2}:\d{2}) (\d{4})$/', '$1 $3 $2', $raw); }
+        try {
+            $dt = new DateTime($raw, new DateTimeZone('UTC'));
+            if ($utc) { $dt->setTimezone(new DateTimeZone('Asia/Jakarta')); }
+            $b = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return (int)$dt->format('j') . ' ' . $b[(int)$dt->format('n')] . ', ' . $dt->format('H:i') . ($utc ? ' WIB' : '');
+        } catch (Throwable $e) { return $v; }
+    }
+    return $v;
+}
+
 // Kartu tampilan untuk halaman publik dan portal. $h = fungsi escape.
 function vs_card_html($v, $h, $cls = 'vs') {
     if (!$v || empty($v['data']['name'])) { return ''; }
     $d = $v['data'];
     $rows = [
-        'Status' => $d['status'] ?? '', 'Tujuan (AIS)' => $d['destination'] ?? '', 'ETA kapal' => $d['eta'] ?? '',
-        'Pelabuhan saat ini' => $d['current_port'] ?? '', 'Pelabuhan terakhir' => $d['last_port'] ?? '', 'Berangkat' => $d['atd'] ?? '',
+        'Status' => vs_nice('status', $d['status'] ?? ''), 'Tujuan' => vs_nice('port', $d['destination'] ?? ''), 'ETA kapal' => vs_nice('time', $d['eta'] ?? ''),
+        'Pelabuhan saat ini' => vs_nice('port', $d['current_port'] ?? ''), 'Pelabuhan terakhir' => vs_nice('port', $d['last_port'] ?? ''), 'Berangkat' => vs_nice('time', $d['atd'] ?? ''),
         'Kecepatan' => trim(($d['speed'] ?? '') . (!empty($d['course']) ? ' · arah ' . $d['course'] : '')), 'Posisi' => $d['position'] ?? '',
-        'Posisi dilaporkan' => $d['updated'] ?? '',
+        'Posisi dilaporkan' => vs_nice('ago', $d['updated'] ?? ''),
     ];
     $o = '<div class="' . $cls . '"><div class="' . $cls . '-head"><div><span class="' . $cls . '-lbl">Kapal</span><b>' . $h($d['name']) . '</b>';
     $meta = array_filter([$d['type'] ?? '', !empty($d['flag']) ? 'Bendera ' . $d['flag'] : '', !empty($v['mmsi']) ? 'MMSI ' . $v['mmsi'] : (!empty($d['mmsi']) ? 'MMSI ' . $d['mmsi'] : '')]);
